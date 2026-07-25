@@ -24,16 +24,26 @@ class CatalogNotifier extends ChangeNotifier {
   List<Product> _products = const [];
   Timer? _debounceTimer;
   int _requestId = 0;
+  String _query = '';
+  String? _brand;
 
   CatalogStatus get status => _status;
   List<Product> get products => _products;
+  String? get brand => _brand;
 
   void search(String query) {
+    _query = query;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(searchDebounce, () => _load(query));
+    _debounceTimer = Timer(searchDebounce, _load);
   }
 
-  Future<void> _load(String query) async {
+  void filterByBrand(String? brand) {
+    _brand = brand;
+    _debounceTimer?.cancel();
+    _load();
+  }
+
+  Future<void> _load() async {
     _status = CatalogStatus.loading;
     notifyListeners();
 
@@ -41,7 +51,8 @@ class CatalogNotifier extends ChangeNotifier {
     final int requestId = ++_requestId;
 
     try {
-      final List<Product> products = await _repository.searchProducts(query);
+      final List<Product> products =
+          await _repository.searchProducts(_query, brand: _brand);
       if (requestId != _requestId) return;
 
       _products = products;
