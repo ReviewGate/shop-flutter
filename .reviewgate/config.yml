@@ -1,0 +1,111 @@
+# ReviewGate — review config for shop-flutter. Versioned through the pull request; the bot reads it on every run.
+version: 1
+language: en
+preset: flutter
+severity_gate: critical  # 🔴 critical blocks the merge (check run); warning/comment do not
+tests: optional
+
+# The review scheme is an ensemble: two independent generators from different vendors + an arbiter. Pricier than
+# the plain scheme, but it catches what one model misses; the arbiter collapses duplicates and judges the merged
+# list against the team's standards.
+llm:
+  model: claude-sonnet-5          # primary generator
+  extra_generators:               # ensemble: a second generator from another vendor (multi-vendor)
+    - backend: deepseek           # DeepSeek from the installation env — an independent view, cheap
+      model: deepseek-v4-pro
+  arbiter:                        # the arbiter — the strongest model rules on the merged findings
+    model: claude-opus-4-8
+
+  full_file_context: true         # full files plus imported neighbours, not only the diff
+  environment_context: true       # stack versions in the prompt
+
+diagnostics: true
+committable_suggestions: true
+
+cost:
+  show: true
+  currency: "$"
+  models:
+    claude-fable-5:    { input: 10, output: 50 }
+    claude-opus-4-8:   { input: 5,  output: 25 }
+    claude-sonnet-5:   { input: 3,  output: 15 }
+    claude-sonnet-4-6: { input: 3,  output: 15 }
+    claude-haiku-4-5:  { input: 1,  output: 5 }
+    deepseek-v4-pro:   { input: 0.5, output: 2 }
+
+reply:
+  enabled: true
+  max_replies_per_thread: 3
+
+integration_branches:
+  - main
+  - "release/**"
+
+# Team rules = only what dart analyze / flutter_lints does NOT catch. The id lands in the ruleId
+# and (ADR-XXX) points at our own canon in docs/adr.
+rules:
+  # ── Layers ──
+  - id: state-through-provider
+    description: "A screen receives data and actions only through a ChangeNotifier from the provider. A widget never creates a repository, reaches into the data layer or calls http directly (ADR-001)."
+    severity: critical
+  - id: network-only-in-data-layer
+    description: "Network calls live only in the data layer (ApiClient + repositories). A Notifier or a widget never uses the http package directly (ADR-001)."
+    severity: critical
+
+  # ── The lifecycle (the Flutter sore spot) ──
+  - id: dispose-controllers-and-subscriptions
+    description: "Everything created in State (TextEditingController, ScrollController, AnimationController, StreamSubscription, Timer) is released in dispose(). An unclosed controller or subscription outlives the screen and leaks (ADR-002)."
+    severity: critical
+  - id: mounted-after-async-gap
+    description: "After an await, touching BuildContext or calling setState is allowed only after a mounted check. Without it a widget already removed from the tree receives setState — an exception and a crash (ADR-002)."
+    severity: critical
+  - id: no-future-in-build
+    description: "A Future/Stream is never created in build(): the method runs on every rebuild and the request goes out endlessly. Create it in initState, in a State field or in a provider (ADR-002)."
+    severity: critical
+
+  # ── Data and screen states ──
+  - id: three-states-on-load
+    description: "Every data load handles three states: loading, error, empty result. A missing error branch is a defect: the user is left with an endless spinner (ADR-003)."
+    severity: warning
+  - id: money-in-minor-units
+    description: "Money is stored and passed as a whole number of cents (int). double and arithmetic over dollars are banned; formatting goes only through Money.formatCents (ADR-003)."
+    severity: critical
+
+  # ── External calls ──
+  - id: timeouts-on-external-calls
+    description: "Network calls run with .timeout(): without it a hung server keeps the screen loading forever (ADR-004)."
+    severity: warning
+
+  # ── Lists and rendering ──
+  - id: lazy-list-builder
+    description: "Long and dynamic lists are built through ListView.builder/SliverList: ListView(children: [...]) creates every item at once. Items of a dynamic list carry a key holding a stable identifier (ADR-005)."
+    severity: warning
+  - id: const-constructors
+    description: "Immutable widgets are declared const: without it the subtree is rebuilt on every rebuild. New and changed code only (ADR-005)."
+    severity: comment
+
+  # ── Text ──
+  - id: text-via-app-strings
+    description: "User-facing text comes from AppStrings (we are getting ready for arb localisation) rather than being written as a string literal in a widget (ADR-006)."
+    severity: comment
+
+dont_flag:
+  - "No Riverpod/Bloc — Provider is a deliberate choice of the team, do not propose a migration"
+  - "No widget tests — tests are optional here"
+  - "Keys used by tests (Key('...') for tests) are the testers' area, we do not comment on their naming"
+  - "No tablet layout — the app is a phone app, and that is deliberate"
+
+ignore:
+  - "test/**"
+  - "build/**"
+  - "**/*.g.dart"
+  - "**/*.freezed.dart"
+
+review_prompt:
+  mode: extend
+  text: |
+    This is the mobile storefront app, so also look at:
+    - What happens when the app goes to the background and comes back mid-load.
+    - Data coming from external links and deep links: nobody has validated it.
+    - How the screen behaves on an empty or partial API response — the catalogue must stay alive.
+    Leave purely stylistic things and whatever dart analyze catches alone.
