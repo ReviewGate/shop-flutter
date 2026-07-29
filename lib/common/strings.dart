@@ -5,6 +5,8 @@ class AppStrings {
 
   static const String appTitle = 'Shelf';
   static const String catalogTitle = 'Catalogue';
+  static const String catalogBrandFilterAll = 'All';
+  static const String catalogBrandFilterError = 'Could not load the brand list';
   static const String catalogSearchHint = 'Name or brand';
   static const String catalogLoading = 'Loading products';
   static const String catalogErrorTitle = 'Could not load the catalogue';

@@ -39,7 +39,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
             decoration: const InputDecoration(hintText: AppStrings.catalogSearchHint),
             onChanged: catalog.search,
           ),
-          BrandFilter(onBrandSelected: catalog.filterByBrand),
+          BrandFilter(
+            status: catalog.brandsStatus,
+            brands: catalog.brands,
+            active: catalog.brand,
+            onBrandSelected: catalog.filterByBrand,
+          ),
           Expanded(child: _buildBody(context, catalog)),
         ],
       ),

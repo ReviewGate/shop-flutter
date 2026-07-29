@@ -20,6 +20,7 @@ class CatalogRepository {
   Future<List<String>> fetchBrands() async {
     final Map<String, dynamic> json = await _api.getJson('/catalog/brands');
 
-    return (json['brands'] as List<dynamic>).cast<String>();
+    // whereType instead of cast: a non-string element in the answer must not crash the screen.
+    return (json['brands'] as List<dynamic>? ?? const <dynamic>[]).whereType<String>().toList();
   }
 }
