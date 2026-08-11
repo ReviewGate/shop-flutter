@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../common/strings.dart';
 import '../state/cart_notifier.dart';
 import '../state/catalog_notifier.dart';
+import 'brand_filter.dart';
 import 'product_card.dart';
 
 class CatalogScreen extends StatefulWidget {
@@ -37,6 +38,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
             controller: _searchController,
             decoration: const InputDecoration(hintText: AppStrings.catalogSearchHint),
             onChanged: catalog.search,
+          ),
+          BrandFilter(
+            status: catalog.brandsStatus,
+            brands: catalog.brands,
+            active: catalog.brand,
+            onBrandSelected: catalog.filterByBrand,
           ),
           Expanded(child: _buildBody(context, catalog)),
         ],
